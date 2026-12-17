@@ -156,6 +156,13 @@ def user_register(request):
         if not name or not email or not password:
             return render(request, "authentication/register.html", {"register_error": "Please complete all fields."}, status=400)
 
+        name_parts = name.split(' ', 1)
+        first_name = name_parts[0]
+        last_name = name_parts[1] if len(name_parts) > 1 else ''
+        if (len(first_name) > User._meta.get_field('first_name').max_length
+                or len(last_name) > User._meta.get_field('last_name').max_length):
+            return render(request, 'authentication/register.html', {'register_error': 'Name is too long.'}, status=400)
+
         try:
             validate_email(email)
             if len(email) > 150:
@@ -164,7 +171,7 @@ def user_register(request):
             return render(request, "authentication/register.html", {"register_error": "Please enter a valid email address."}, status=400)
 
         from django.contrib.auth.password_validation import validate_password
-        candidate=User(username=email,email=email,first_name=name.split(' ',1)[0],last_name=name.split(' ',1)[1] if ' ' in name else '')
+        candidate=User(username=email,email=email,first_name=first_name,last_name=last_name)
         try:
             validate_password(password,user=candidate)
         except ValidationError as error:
@@ -178,10 +185,6 @@ def user_register(request):
 
         if User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
             return render(request, "authentication/register.html", {"register_error": "An account with this email address already exists. Please log in."}, status=400)
-
-        name_parts = name.split(" ", 1)
-        first_name = name_parts[0]
-        last_name = name_parts[1] if len(name_parts) > 1 else ""
 
         try:
             with transaction.atomic():
@@ -304,8 +307,8 @@ def user_result_view(request):
         except ValueError:
             pass
     auto_retry = (can_retry_guidance and result_data.get('guidance_source') == 'unavailable'
-                  and result_data.get('guidance_error') in ('gemini_http_502', 'gemini_http_503', 'gemini_http_504', 'connection_or_timeout', 'invalid_response')
-                  and time.time() - result_data.get('guidance_failed_at', 0) >= 30)
+                  and result_data.get('guidance_error') in ('gemini_http_408', 'gemini_http_500', 'gemini_http_502', 'gemini_http_503', 'gemini_http_504', 'connection_or_timeout', 'invalid_response', 'rate_limited')
+                  and time.time() >= result_data.get('guidance_next_attempt_at', result_data.get('guidance_failed_at', 0) + 30))
     result_data=localized_guidance(result_data)
     result_data['guidance_retry_available'] = can_retry_guidance
     if result_data.get('guidance_source') == 'unavailable' and not can_retry_guidance and result_data.get('images_retained') is not False:
@@ -327,20 +330,28 @@ def user_result_guidance(request, session_id):
     results = results.filter(session__user=request.user)
     result = get_object_or_404(results, session_id=session_id)
     data = dict(result.analysis_json or {})
+    remaining = max(0, int(data.get('guidance_next_attempt_at', 0) - time.time()) + 1)
+    if data.get('guidance_source') == 'unavailable' and remaining > 1:
+        response = JsonResponse({'status': 'unavailable', 'retry_after': remaining,
+            'html': render_to_string('user/result_content.html', {'result_data': localized_guidance(treatment_guidance(result, data))}, request=request)}, status=429)
+        response['Retry-After'] = str(remaining)
+        return response
     if data.get("guidance_source") not in ("gemini_vision", "groq_vision"):
         if data.get('images_retained') is False:
             return JsonResponse({'status': data.get('guidance_source'), 'html': render_to_string('user/result_content.html', {'result_data': localized_guidance(treatment_guidance(result, data))}, request=request)})
         if data.get("guidance_source") == "loading" and time.time() - data.get("guidance_started_at", 0) < 90:
-            return JsonResponse({"status": "loading"}, status=202)
+            return JsonResponse({"status": "loading", "retry_after": 2}, status=202)
         claimed = {**data, "guidance_source": "loading", "guidance_started_at": time.time()}
         # Compare-and-set prevents concurrent tabs from generating duplicate API calls.
         if not DetectionResult.objects.filter(pk=result.pk, analysis_json=result.analysis_json).update(analysis_json=claimed):
-            return JsonResponse({"status": "loading"}, status=202)
+            return JsonResponse({"status": "loading", "retry_after": 2}, status=202)
         started = time.perf_counter()
         try:
             import cv2
             from .private_uploads import image_path as resolve_image
             image_path = resolve_image(data["original_image_path"], kind='original')
+            if not image_path.is_file():
+                raise ValueError('Stored image unavailable')
             image = cv2.imread(str(image_path))
             if image is None:
                 raise ValueError("Stored image unavailable")
@@ -351,10 +362,14 @@ def user_result_guidance(request, session_id):
             source, error = "unavailable", "image_unavailable"
         data.update(guidance)
         data.update(guidance_source=source, guidance_error=error)
+        data['guidance_retry_available'] = error != 'image_unavailable'
         if source == 'unavailable':
             data['guidance_failed_at'] = time.time()
+            data['guidance_next_attempt_at'] = time.time() + max(1, min(86400, data.get('guidance_retry_after_seconds', 5)))
         else:
             data.pop('guidance_failed_at', None)
+            data.pop('guidance_next_attempt_at', None)
+            data.pop('guidance_retry_after_seconds', None)
         timings = dict(data.get("timings_seconds", {}))
         timings["gemini_guidance"] = round(time.perf_counter() - started, 3)
         timings["total"] = round(timings.get("model_loading", 0) + timings.get("detection_and_annotation", 0) + timings["gemini_guidance"], 3)
@@ -367,6 +382,7 @@ def user_result_guidance(request, session_id):
         result.severity = severity
     return JsonResponse({
         "status": data.get("guidance_source"),
+        "retry_after": max(0, int(data.get('guidance_next_attempt_at', 0) - time.time()) + 1),
         "html": render_to_string("user/result_content.html", {"result_data": localized_guidance(treatment_guidance(result, data))}, request=request),
     })
 
@@ -488,6 +504,9 @@ def user_profile(request):
         if user:
             profile_data = {"first_name": first_name, "last_name": last_name, "email": email, "region": region}
             try:
+                if (len(first_name) > User._meta.get_field('first_name').max_length
+                        or len(last_name) > User._meta.get_field('last_name').max_length):
+                    raise ValidationError('Name is too long.')
                 validate_email(email)
                 if len(email) > 150:
                     raise ValidationError("Email is too long.")
@@ -499,7 +518,7 @@ def user_profile(request):
                     user.email = email
                     user.save()
             except (ValidationError, IntegrityError):
-                messages.error(request, "Enter a valid and unique email address.")
+                messages.error(request, "Enter a valid name and a unique email address.")
                 return render(request, "user/profile.html", {"profile_data": profile_data, "region_groups": INDIA_REGION_GROUPS}, status=400)
 
         updated = {"first_name": first_name, "last_name": last_name, "name": f"{first_name} {last_name}".strip(), "email": email, "region": region}

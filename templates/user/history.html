@@ -1,5 +1,5 @@
 {% extends 'base/user_base.html' %}
-{% load ui_language %}
+{% load ui_language scan_images %}
 {% load static %}
 {% block title %}Detection history · Vedanta.ai{% endblock %}
 {% block content %}
@@ -70,7 +70,7 @@
           {% for session in sessions %}
             <tr>
               <td data-field="thumbnail" data-label="{% ui "Scan Thumbnail" %}">
-                <img src="{{ session.image_path|default:'/static/images/leaf-placeholder.svg' }}" 
+                <img data-scan-image src="{{ session.image_path|available_scan_image|default:'/static/images/leaf-placeholder.svg' }}"
                      alt="Scan thumbnail" 
                      class="rounded-3 border" 
                      style="width:54px; height:54px; object-fit:cover;">

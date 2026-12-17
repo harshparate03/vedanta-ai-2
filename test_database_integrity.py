@@ -99,7 +99,7 @@ class DatabaseIntegrityTests(TestCase):
         self.client.force_login(self.user)
         generated = {'severity': 'Moderate to high based on visual coverage', 'organic_treatment': 'AI care',
                      'chemical_treatment': 'AI chemical care', 'prevention': ['AI prevention']}
-        with patch('cv2.imread', return_value=object()), patch('vedanta.views.get_image_guidance',
+        with patch('pathlib.Path.is_file', return_value=True), patch('cv2.imread', return_value=object()), patch('vedanta.views.get_image_guidance',
                 return_value=(generated, 'gemini_vision', None)) as api:
             path = f'/user/result/{result.session_id}/guidance/'
             self.assertEqual(self.client.post(path).status_code, 200)

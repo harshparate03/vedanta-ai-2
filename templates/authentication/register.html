@@ -27,14 +27,14 @@
             {% csrf_token %}
 
             {% include 'components/form_field.html' with id='fullName' name='name' label='Full name' required=True %}
-            {% include 'components/form_field.html' with id='registerEmail' name='email' label='Email address' field_type='email' required=True %}
+            {% include 'components/form_field.html' with id='registerEmail' name='email' label='Email address' field_type='email' required=True invalid_message='Please enter a valid email address.' %}
 
             <div class="row">
               <div class="col-md-6">
                 <div class="mb-3"><label class="form-label fw-semibold" for="password">{% ui "Password" %}</label><input class="form-control" type="password" id="password" name="password" minlength="8" autocomplete="new-password" aria-describedby="registerPasswordHelp" required><div class="invalid-feedback">{% ui "Password must contain at least 8 characters, one uppercase letter, and one special character." %}</div></div>
               </div>
               <div class="col-md-6">
-                {% include 'components/form_field.html' with id='confirmPassword' name='confirm_password' label='Confirm password' field_type='password' required=True %}
+                {% include 'components/form_field.html' with id='confirmPassword' name='confirm_password' label='Confirm password' field_type='password' required=True invalid_message='Passwords do not match.' %}
               </div>
             </div>
 
@@ -50,7 +50,7 @@
 
             <button class="btn btn-vedanta w-100" type="submit">{% ui "Create account" %}</button>
           </form>
-          <script src="{% static 'js/registration-validation.js' %}" defer></script>
+          <script src="{% static 'js/registration-validation.js' %}?v=2" defer></script>
         </div>
       </div>
     </div>

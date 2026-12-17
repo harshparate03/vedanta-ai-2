@@ -10,9 +10,10 @@
            type="{{ field_type|default:'text' }}"
            id="{{ id }}"
            name="{{ name|default:id }}"
+           aria-describedby="{{ id }}Feedback"
            placeholder="{{ placeholder|ui }}"
            value="{{ value|default:'' }}"
            {% if required %}required{% endif %}>
   {% endif %}
-  <div class="invalid-feedback">{% ui "Please fill in this field." %}</div>
+  <div class="invalid-feedback" id="{{ id }}Feedback">{% if invalid_message %}{{ invalid_message|ui }}{% else %}{% ui "Please fill in this field." %}{% endif %}</div>
 </div>

@@ -1,5 +1,5 @@
 {% extends 'base/admin_base.html' %}
-{% load ui_language %}
+{% load ui_language scan_images %}
 {% block title %}{% ui "Dashboard" %}{% endblock %}
 {% block content %}
 <div class="admin-page-heading d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
@@ -88,7 +88,7 @@
         </h3>
         {% for session in recent_detections %}
         <div class="activity-row d-flex align-items-center gap-3 py-2 border-bottom">
-          <img src="{{ session.image_path|default:'/static/images/leaf-placeholder.svg' }}" class="rounded-2 border"
+          <img data-scan-image src="{{ session.image_path|available_scan_image|default:'/static/images/leaf-placeholder.svg' }}" class="rounded-2 border"
             style="width:38px; height:38px; object-fit:cover;" alt="Leaf scan thumbnail">
           <div class="flex-grow-1">
             {% if session.result %}<a class="d-block text-dark text-decoration-none" href="{% url 'admin_scan_detail' session.id %}"><strong>{% firstof session.result.analysis_json.disease_name session.result.disease.disease_name "Plant Scan" %}</strong></a>{% else %}<strong class="d-block text-dark">{% ui "Result unavailable" %}</strong>{% endif %}

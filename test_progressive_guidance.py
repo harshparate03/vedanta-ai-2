@@ -15,6 +15,7 @@ from vedanta import views
 
 class ProgressiveGuidanceTests(SimpleTestCase):
     def setUp(self):
+        self.enterContext(patch('pathlib.Path.is_file', return_value=True))
         self.enterContext(patch('vedanta.views.transaction.atomic'))
         self.enterContext(patch.object(views, 'save_ai_treatment'))
         self.enterContext(patch.object(views, 'treatment_guidance', side_effect=lambda result, data: data))
@@ -69,7 +70,7 @@ class ProgressiveGuidanceTests(SimpleTestCase):
     def test_pending_page_contains_background_request_and_loading_state(self):
         html = render_to_string('user/result.html', {'result_data':self.data, 'guidance_url':'/user/result/1/guidance/'}, request=self.request)
         self.assertIn('Loading scientific name and care guidance', html)
-        self.assertIn('fetch(url', html)
+        self.assertIn('js/care-guidance.js', html)
         self.assertNotIn('Guidance unavailable. Please retry', html)
 
 if __name__ == '__main__': unittest.main()

@@ -7,18 +7,34 @@
       confirmation: password === confirmation ? '' : 'Passwords do not match.'
     };
   }
-  if (typeof module !== 'undefined') module.exports = { errors };
-  if (!root.document) return;
-  const password = root.document.getElementById('password');
-  const confirm = root.document.getElementById('confirmPassword');
-  if (!password || !confirm) return;
-  const translate = text => root.VedantaI18n?.t?.(text) || text;
-  function validate() {
-    const result = errors(password.value, confirm.value);
-    password.setCustomValidity(translate(result.password));
-    confirm.setCustomValidity(translate(result.confirmation));
+  function messageFor(field, password, confirmation) {
+    if (field.validity.valueMissing) return 'Please fill in this field.';
+    if (field.type === 'email' && field.validity.typeMismatch) return 'Please enter a valid email address.';
+    const result = errors(password, confirmation);
+    if (field.id === 'password') return result.password;
+    if (field.id === 'confirmPassword') return result.confirmation;
+    return '';
   }
-  password.addEventListener('input', validate);
-  confirm.addEventListener('input', validate);
-  password.form.addEventListener('submit', validate, true);
+  function attach(document, translate) {
+    const password = document.getElementById('password');
+    const confirm = document.getElementById('confirmPassword');
+    if (!password || !confirm) return;
+    const fields = ['fullName', 'registerEmail', 'password', 'confirmPassword']
+      .map(id => document.getElementById(id)).filter(Boolean);
+    function validate() {
+      fields.forEach(field => {
+        field.setCustomValidity('');
+        const message = messageFor(field, password.value, confirm.value);
+        field.setCustomValidity(message ? translate(message) : '');
+        const feedback = document.getElementById(field.id + 'Feedback') ||
+          field.parentElement?.querySelector('.invalid-feedback');
+        if (feedback && message) feedback.textContent = translate(message);
+      });
+    }
+    fields.forEach(field => field.addEventListener('input', validate));
+    password.form.addEventListener('submit', validate, true);
+    return validate;
+  }
+  if (typeof module !== 'undefined') module.exports = { errors, messageFor, attach };
+  if (root.document) attach(root.document, text => root.VedantaI18n?.t?.(text) || text);
 })(typeof window === 'undefined' ? globalThis : window);

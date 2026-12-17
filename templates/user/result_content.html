@@ -1,4 +1,4 @@
-{% load ui_language %}
+{% load ui_language scan_images %}
 {% if private_scan %}<div class="alert alert-info" role="status">{% ui "Private scan: nothing is saved. This result is available only on this page." %}</div>{% endif %}
 {% if result_data.translation_notice %}<p class="alert alert-warning">{{ result_data.translation_notice|ui }}</p>{% endif %}
 {% if result_data.guidance_source == 'pending' or result_data.guidance_source == 'loading' %}
@@ -10,17 +10,19 @@
 {% else %}
 <div class="alert alert-warning" role="alert">
   {% ui "Care guidance is currently unavailable. Your diagnosis is still available." %}
-  {% if result_data.images_retained != False and result_data.guidance_retry_available != False %}<button class="btn btn-sm btn-outline-dark ms-2" type="button" data-retry-guidance>{% ui "Retry guidance" %}</button>{% elif result_data.guidance_error == 'image_unavailable' %}<span class="d-block mt-1">{% ui "The original image is no longer available. Scan the leaf again to generate care guidance." %}</span>{% endif %}
+  <span class="d-block mt-1">{{ result_data.guidance_error|guidance_error_message }}</span>
+  {% if result_data.images_retained != False and result_data.guidance_retry_available != False %}<button class="btn btn-sm btn-outline-dark ms-2" type="button" data-retry-guidance>{% ui "Retry guidance" %}</button>{% endif %}
 </div>
 {% endif %}
 {% endif %}
+{% with preview=result_data.annotated_image_path|available_scan_image %}
 <div class="card overflow-hidden mb-4 border-0 shadow-sm">
   <div class="row g-0">
     <div class="col-lg-5 position-relative bg-dark text-center d-flex align-items-center justify-content-center p-2">
-      {% if result_data.annotated_image_path %}<img class="w-100 rounded-3" style="max-height:420px; object-fit:contain;"
-        src="{{ result_data.annotated_image_path }}"
-        alt="Annotated leaf diagnosis result">{% else %}<p class="text-white p-4">{% if private_scan %}{% ui "Image preview unavailable. This private scan has not been saved." %}{% else %}{% ui "Image not retained. Your diagnosis and guidance are saved." %}{% endif %}</p>{% endif %}
-      {% if result_data.annotated_image_path %}<div class="position-absolute bottom-0 start-0 m-3 badge bg-dark bg-opacity-75 text-white border border-secondary">
+      {% if preview %}<img data-scan-image class="w-100 rounded-3" style="max-height:420px; object-fit:contain;"
+        src="{{ preview }}"
+        alt="Annotated leaf diagnosis result">{% else %}<p class="text-white p-4">{% if private_scan %}{% ui "Image preview unavailable. This private scan has not been saved." %}{% else %}{% ui "Annotated image unavailable. Your saved diagnosis is still available." %}{% endif %}</p>{% endif %}
+      {% if preview %}<div class="position-absolute bottom-0 start-0 m-3 badge bg-dark bg-opacity-75 text-white border border-secondary">
         <i class="bi bi-bounding-box-circles me-1"></i> {% ui "Bounding Box Annotated" %}
       </div>{% endif %}
     </div>
@@ -54,6 +56,7 @@
   </div>
 </div>
 
+{% endwith %}
 {% if not admin_inspection %}
 <div class="card mb-4 border-0 shadow-sm">
   <div class="card-header bg-white pt-3 border-bottom">

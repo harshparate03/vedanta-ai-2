@@ -4,6 +4,8 @@ import hashlib
 import json
 import os
 import re
+import logging
+import unicodedata
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 from django.conf import settings
@@ -11,6 +13,13 @@ from django.core.cache.backends.filebased import FileBasedCache
 from django.utils.translation import get_language
 
 FIELDS=('symptoms','causes','organic_treatment','chemical_treatment','fertilizer','prevention','severity','category','application_guide')
+
+
+def numeric_tokens(text):
+    # Gujarati/Hindi decimal digits carry the same numeric value as ASCII digits.
+    # Normalize glyphs only; never alter decimal separators or quantity values.
+    normalized=''.join(str(unicodedata.decimal(char)) if char.isdecimal() else char for char in text)
+    return sorted(re.findall(r'\d+(?:[.,]\d+)*',normalized))
 
 
 def translate_texts(texts, language):
@@ -26,16 +35,15 @@ def translate_texts(texts, language):
         'Latin scientific names, URLs, warnings and line breaks. Do not invent treatments. INPUT: '+json.dumps(texts,ensure_ascii=False))
     payload={'contents':[{'role':'user','parts':[{'text':prompt}]}],
         'generationConfig':{'responseMimeType':'application/json','responseSchema':{'type':'ARRAY','items':{'type':'STRING'}},'maxOutputTokens':16384,'temperature':0}}
-    request=Request('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',
-        data=json.dumps(payload).encode(),headers={'X-goog-api-key':key,'Content-Type':'application/json'})
-    with urlopen(request,timeout=25) as response:body=json.load(response)
+    from .gemini_client import generate_content
+    body=generate_content(payload,opener=urlopen)
     candidate=body['candidates'][0]
     if candidate.get('finishReason')!='STOP':raise ValueError('Incomplete translation')
     translated=json.loads(''.join(part.get('text','') for part in candidate['content']['parts'] if not part.get('thought')))
     if not isinstance(translated,list) or len(translated)!=len(texts):raise ValueError('Incomplete translation')
     for original,value in zip(texts,translated):
         if not isinstance(value,str) or not value.strip():raise ValueError('Missing translated text')
-        if sorted(re.findall(r'\d+(?:[.,]\d+)*',original))!=sorted(re.findall(r'\d+(?:[.,]\d+)*',value)):
+        if numeric_tokens(original)!=numeric_tokens(value):
             raise ValueError('Translation changed numeric information')
     return translated
 
@@ -61,9 +69,15 @@ def localized_guidance(data, language=None, *, cache_results=True):
     try:
         translated=cache.get(cache_key) if cache else None
         if translated is None:
+            if cache and cache.get(cache_key+'-failure'):
+                raise RuntimeError('Translation retry cooldown')
             if cache and not cache.add(cache_key+'-lock',True,60):raise RuntimeError('Translation loading')
             try:
-                translated=translate_texts(texts,language)
+                try:
+                    translated=translate_texts(texts,language)
+                except Exception:
+                    if cache:cache.set(cache_key+'-failure',True,30)
+                    raise
                 if cache:cache.set(cache_key,translated,7*86400)
             finally:
                 if cache:cache.delete(cache_key+'-lock')
@@ -71,7 +85,16 @@ def localized_guidance(data, language=None, *, cache_results=True):
             current=result
             for key in path[:-1]:current=current[key]
             current[path[-1]]=value
-    except Exception:
+    except Exception as error:
         # Never replace guidance with missing, partial or changed dosage text.
+        from .gemini_client import GeminiError
+        messages={'Translation changed numeric information':'numeric_mismatch',
+                  'Incomplete translation':'incomplete_translation',
+                  'Missing translated text':'missing_text',
+                  'External guidance translation requires opt-in':'translation_disabled',
+                  'Translation retry cooldown':'retry_cooldown','Translation loading':'loading'}
+        reason=error.code if isinstance(error,GeminiError) else messages.get(str(error),'translation_failed')
+        if reason not in ('translation_disabled','retry_cooldown','loading'):
+            logging.getLogger(__name__).warning('Guidance translation unavailable code=%s',reason)
         result['translation_notice']='Translation is temporarily unavailable. Original guidance is shown.'
     return result

@@ -402,7 +402,7 @@ def unavailable_guidance(disease_name, species=None):
         "scientific_name": "Unconfirmed", "severity": "Unknown",
         "category": "Guidance unavailable", "symptoms": [], "causes": [],
         "organic_treatment": message, "chemical_treatment": message,
-        "fertilizer": message, "prevention": []
+        "fertilizer": message, "prevention": [], "application_guide": ""
     }
 
 
@@ -486,10 +486,11 @@ def get_models_for_crop(loaded_models, target_crop):
 def get_image_guidance(image, detections, disease_name, species):
     """Generate per-upload observations; keep model labels and boxes authoritative."""
     fallback = unavailable_guidance(disease_name, species)
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        return fallback, "unavailable", "missing_api_key"
+    from .gemini_client import generate_content, configuration, GeminiError
     try:
+        configuration()
+        if image is None or not hasattr(image, 'shape') or len(image.shape) != 3 or min(image.shape[:2]) < 1:
+            raise ValueError('Invalid image')
         preview = image.copy()
         if max(preview.shape[:2]) > 1024:
             preview = cv2.resize(preview, None, fx=1024 / max(preview.shape[:2]),
@@ -503,7 +504,7 @@ def get_image_guidance(image, detections, disease_name, species):
             "Inspect this uploaded plant image and the YOLO detections below. "
             "Return a JSON object with scientific_name, severity, category, symptoms "
             "(array of visible observations), causes (array of possible causes), "
-            "organic_treatment, chemical_treatment, fertilizer, prevention (array). "
+            "organic_treatment, chemical_treatment, fertilizer, prevention (array), application_guide. "
             "Use exactly these field names. Text fields must be plain strings; "
             "symptoms, causes and prevention must be arrays of plain strings. "
             "scientific_name means the likely causal organism associated with the PRIMARY "
@@ -523,6 +524,8 @@ def get_image_guidance(image, detections, disease_name, species):
             "condition, without recommending fungicides for viral or insect conditions. "
             "fertilizer must address nutrition without claiming fertilizer cures infection. "
             "prevention must be specific to the detected crop and condition. "
+            "application_guide must explain safe practical application steps, timing and precautions "
+            "for the advice actually given; do not invent product concentrations or pesticide doses. "
             "Use image-specific evidence. Do not claim a confirmed pathogen from a photo, "
             "invent unseen symptoms, or prescribe pesticide doses. Mention uncertainty. "
             "A class ending in leaf alone does not establish health or disease. "
@@ -533,7 +536,7 @@ def get_image_guidance(image, detections, disease_name, species):
             f"Model evidence: {json.dumps(evidence)}"
         )
         text_fields = ("scientific_name", "severity", "category", "organic_treatment",
-                       "chemical_treatment", "fertilizer")
+                       "chemical_treatment", "fertilizer", "application_guide")
         properties = {field: {"type": "STRING"} for field in text_fields}
         properties.update({field: {"type": "ARRAY", "items": {"type": "STRING"}}
                            for field in ("symptoms", "causes", "prevention")})
@@ -550,22 +553,7 @@ def get_image_guidance(image, detections, disease_name, species):
                 "maxOutputTokens": 4096,
             },
         }
-        model_name = quote(os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite"), safe="")
-        request = Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
-                          data=json.dumps(payload).encode("utf-8"),
-                          headers={"X-goog-api-key": key, "Content-Type": "application/json",
-                                   "User-Agent": "Vedanta/1.0", "Accept": "application/json"})
-        for attempt in range(2):
-            try:
-                with urlopen(request, timeout=20) as response:
-                    result = json.load(response)
-                break
-            except HTTPError as exc:
-                if attempt == 0 and exc.code in (502, 503, 504):
-                    exc.close()
-                    time.sleep(1)
-                    continue
-                raise
+        result = generate_content(payload, opener=urlopen, sleep=time.sleep)
         candidate = result["candidates"][0]
         if candidate.get("finishReason", "STOP") != "STOP":
             raise ValueError("Incomplete or blocked Gemini response")
@@ -581,18 +569,21 @@ def get_image_guidance(image, detections, disease_name, species):
                       "chemical_treatment", "fertilizer"):
             if not isinstance(generated.get(field), str) or not generated[field].strip():
                 raise ValueError("Invalid guidance text")
+        # Old saved guidance and provider fixtures may lack this newly requested
+        # field. Never synthesize advice to fill a missing optional response.
+        if 'application_guide' in generated and not isinstance(generated['application_guide'], str):
+            raise ValueError('Invalid application guide')
         for field in ("symptoms", "causes", "prevention"):
             if not isinstance(generated.get(field), list) or not all(
                     isinstance(v, str) and v.strip() for v in generated[field]):
                 raise ValueError("Invalid guidance list")
         return {**fallback, **{k: generated[k] for k in fallback
-                              if k not in ("disease_name", "species")}}, "gemini_vision", None
-    except HTTPError as exc:
-        error = {401: "invalid_api_key", 403: "access_denied", 404: "model_unavailable",
-                 429: "rate_limited"}.get(exc.code, f"gemini_http_{exc.code}")
-        # Log status only: never log credentials, uploaded image data, or raw responses.
-        logging.getLogger(__name__).warning("Gemini guidance failed: %s", error)
-        return fallback, "unavailable", error
+                              if k not in ("disease_name", "species") and k in generated}}, "gemini_vision", None
+    except GeminiError as exc:
+        logging.getLogger(__name__).warning('Gemini guidance failed code=%s status=%s attempts=%d', exc.code, exc.status, exc.attempts)
+        cooldown = exc.retry_after or (30 if exc.code in ('rate_limited', 'quota_exhausted') else 5)
+        fallback['guidance_retry_after_seconds'] = cooldown
+        return fallback, "unavailable", exc.code
     except (URLError, TimeoutError, OSError):
         logging.getLogger(__name__).warning("Gemini guidance failed: connection_or_timeout")
         return fallback, "unavailable", "connection_or_timeout"
@@ -921,7 +912,8 @@ def analyze_plant_leaf_image(image_input_path, target_crop=None, include_guidanc
         "organic_treatment": guidance["organic_treatment"],
         "chemical_treatment": guidance["chemical_treatment"],
         "fertilizer": guidance["fertilizer"],
-        "prevention": guidance["prevention"]
+        "prevention": guidance["prevention"],
+        "application_guide": guidance.get('application_guide', '')
     }
 
 

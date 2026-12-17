@@ -11,14 +11,14 @@ import numpy as np
 from vedanta import ai_engine as engine
 
 class ImageAnalysisTests(unittest.TestCase):
-    def test_busy_gemini_is_retried_once(self):
+    def test_busy_gemini_uses_bounded_exponential_backoff(self):
         busy = HTTPError('https://generativelanguage.googleapis.com', 503, 'busy', {}, None)
         with patch.dict(os.environ, {'GEMINI_API_KEY': 'test-key'}), patch.object(
-                engine, 'urlopen', side_effect=[busy, HTTPError('https://generativelanguage.googleapis.com', 503, 'busy', {}, None)]) as call, patch.object(engine.time, 'sleep') as sleep:
+                engine, 'urlopen', side_effect=[busy, HTTPError('https://generativelanguage.googleapis.com', 503, 'busy', {}, None), HTTPError('https://generativelanguage.googleapis.com', 503, 'busy', {}, None)]) as call, patch.object(engine.time, 'sleep') as sleep:
             result, source, error = engine.get_image_guidance(
                 np.zeros((50, 50, 3), dtype=np.uint8), [], 'Apple Scab', 'Apple')
-        self.assertEqual(call.call_count, 2)
-        sleep.assert_called_once_with(1)
+        self.assertEqual(call.call_count, 3)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2])
         self.assertEqual(error, 'gemini_http_503')
 
     def test_incomplete_gemini_response_is_not_used(self):

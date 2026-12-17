@@ -9,6 +9,19 @@ from django.utils import translation
 from vedanta.guidance_localization import localized_guidance,translate_texts
 
 class GuidanceLocalizationTests(SimpleTestCase):
+ def test_equivalent_indic_digits_preserve_quantities_but_changed_values_fail(self):
+  from vedanta.guidance_localization import numeric_tokens
+  self.assertEqual(numeric_tokens('10 g, 2.5 L'),numeric_tokens('૧૦ g, ૨.૫ L'))
+  self.assertEqual(numeric_tokens('10 g'),numeric_tokens('१० g'))
+  self.assertNotEqual(numeric_tokens('10 g'),numeric_tokens('૨૦ g'))
+
+ def test_failed_translation_is_not_repeated_on_every_page_request(self):
+  with patch('vedanta.guidance_localization.translate_texts',side_effect=TimeoutError) as translator:
+   first=localized_guidance(self.source,'gu');second=localized_guidance(self.source,'gu')
+  translator.assert_called_once()
+  self.assertEqual(first['prevention'],self.source['prevention'])
+  self.assertEqual(second['prevention'],self.source['prevention'])
+
  def test_private_translation_does_not_open_a_disk_cache(self):
   with patch('vedanta.guidance_localization.FileBasedCache') as cache, patch('vedanta.guidance_localization.translate_texts', side_effect=lambda texts,language:texts):
    translated=localized_guidance({'disease_name':'Leaf blight'},'hi',cache_results=False)

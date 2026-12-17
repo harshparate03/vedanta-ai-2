@@ -26,6 +26,25 @@ register.simple_tag(translate_ui,name='ui')
 
 
 @register.filter
+def guidance_error_message(code):
+    messages = {
+        'missing_api_key': 'Care guidance is not configured. Please contact support.',
+        'invalid_configuration': 'Care guidance is not configured. Please contact support.',
+        'invalid_api_key': 'Care guidance credentials were rejected. Please contact support.',
+        'access_denied': 'The care guidance provider denied access. Please contact support.',
+        'model_unavailable': 'The configured care guidance model is unavailable. Please contact support.',
+        'bad_request': 'The care guidance provider could not accept this request. Please contact support.',
+        'rate_limited': 'Care guidance request limit reached. Please wait before retrying.',
+        'quota_exhausted': 'Care guidance quota is exhausted. Please try again later.',
+        'gemini_http_503': 'The care guidance provider is temporarily busy. Please retry shortly.',
+        'connection_or_timeout': 'The care guidance connection timed out. Please retry shortly.',
+        'image_unavailable': 'The original image is no longer available. Scan the leaf again to generate care guidance.',
+        'invalid_response': 'The care guidance response could not be validated. Please retry.',
+    }
+    return translate_ui(messages.get(code, 'The care guidance service is temporarily unavailable. Please retry later.'))
+
+
+@register.filter
 def disease_label(value):
     """Use the same cached disease-name translation as result and report views."""
     source = translate_ui(value)

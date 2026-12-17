@@ -1,5 +1,5 @@
 {% extends 'base/admin_base.html' %}
-{% load ui_language %}
+{% load ui_language scan_images %}
 {% block title %}{% ui "Detection History" %}{% endblock %}
 {% block content %}
   <div class="admin-page-heading mb-4">
@@ -56,7 +56,7 @@
           {% for session in sessions %}
             <tr>
               <td data-label="{% ui "Thumbnail" %}">
-                <img src="{{ session.image_path|default:'/static/images/leaf-placeholder.svg' }}" class="rounded-3 border" style="width:48px; height:48px; object-fit:cover;" alt="Leaf scan thumbnail">
+                <img data-scan-image src="{{ session.image_path|available_scan_image|default:'/static/images/leaf-placeholder.svg' }}" class="rounded-3 border" style="width:48px; height:48px; object-fit:cover;" alt="Leaf scan thumbnail">
               </td>
               <td data-label="{% ui "Diagnosed Disease" %}">
                 <strong class="d-block text-dark">{% firstof session.result.analysis_json.disease_name session.result.disease.disease_name "Plant Leaf Scan" %}</strong>

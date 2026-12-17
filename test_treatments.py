@@ -63,7 +63,7 @@ class TreatmentTests(TestCase):
             'original_image_path': '/scan-images/original/test.jpg'}
         self.result.save()
         self.client.force_login(self.user)
-        with patch('cv2.imread', return_value=object()), patch('vedanta.views.get_image_guidance', return_value=(
+        with patch('pathlib.Path.is_file', return_value=True), patch('cv2.imread', return_value=object()), patch('vedanta.views.get_image_guidance', return_value=(
             {'organic_treatment': 'New generated advice', 'prevention': ['Generated step']}, 'gemini_vision', None)):
             response = self.client.post(f'/user/result/{self.result.session_id}/guidance/')
         self.assertEqual(response.status_code, 200)
