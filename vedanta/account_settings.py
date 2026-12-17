@@ -20,14 +20,14 @@ def user_settings(request):
         if request.POST.get('action') == 'privacy':
             preferences.retain_images = request.POST.get('retain_images') == 'on'
             preferences.save(update_fields=['retain_images'])
-            messages.success(request, translate_ui('Scan saving preference saved.'))
-            return redirect(reverse('user_settings'))
+            messages.success(request, translate_ui('Scan saving preference saved.'), extra_tags='settings-privacy')
+            return redirect(reverse('user_settings')+'#privacy')
         if not request.user.is_authenticated:
             return render(request,'user/settings.html',{'password_auth_error':True},status=403)
         form=PasswordChangeForm(request.user,request.POST)
         if form.is_valid():
             user=form.save()
             update_session_auth_hash(request,user)
-            messages.success(request,translate_ui('Your password has been updated successfully.'))
+            messages.success(request,translate_ui('Your password has been updated successfully.'), extra_tags='settings-password')
             return redirect(reverse('user_settings')+'#change-password')
     return render(request,'user/settings.html',{'password_form':form, 'retain_images': preferences.retain_images},status=400 if form is not None else 200)

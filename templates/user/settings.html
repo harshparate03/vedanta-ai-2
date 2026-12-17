@@ -3,6 +3,7 @@
 {% block title %}{% ui "Settings" %}{% endblock %}
 {% block content %}
   {% include 'components/page_header.html' with eyebrow='Preferences' title='Settings' subtitle='Control privacy and account security.' %}
+  {% for message in messages %}{% if 'settings-privacy' not in message.tags and 'settings-password' not in message.tags %}<div class="alert {% if 'error' in message.tags %}alert-danger{% else %}alert-success{% endif %}" role="status">{{ message }}</div>{% endif %}{% endfor %}
   <div class="row g-4">
     <div class="col-xl-7">
       <section class="card mb-4" id="language-region">
@@ -24,9 +25,10 @@
           <a class="d-inline-block small mt-3" href="/user/profile/">{% ui "Change growing region in your profile" %}</a>
         </div>
       </section>
-      <section class="card">
+      <section class="card" id="privacy">
         <div class="card-body p-4">
           <h2 class="h5 mb-1">{% ui "Privacy" %}</h2>
+          {% for message in messages %}{% if 'settings-privacy' in message.tags %}<div class="alert alert-success" role="status">{{ message }}</div>{% endif %}{% endfor %}
           <p class="text-secondary mb-4">{% ui "Choose how Vedanta.ai handles your leaf images." %}</p>
           <form method="post" action="{% url 'user_settings' %}">
           {% csrf_token %}<input type="hidden" name="action" value="privacy">
@@ -51,7 +53,7 @@
       <section class="card mb-4" id="change-password">
         <div class="card-body p-4">
           <h2 class="h5">{% ui "Change password" %}</h2>
-          {% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}" role="status">{{ message }}</div>{% endfor %}
+          {% for message in messages %}{% if 'settings-password' in message.tags %}<div class="alert alert-success" role="status">{{ message }}</div>{% endif %}{% endfor %}
           {% if password_auth_error %}<div class="alert alert-warning" role="alert">{% ui "Sign in again to change your account password." %} <a href="/login/?next=/user/settings/">{% ui "Sign in" %}</a></div>{% endif %}
           <form method="post" action="{% url 'user_settings' %}#change-password">
             {% csrf_token %}
