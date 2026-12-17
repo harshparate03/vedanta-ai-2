@@ -69,6 +69,15 @@ class GeminiTransportTests(SimpleTestCase):
             generate_content({}, opener=Mock(side_effect=provider_error(400, details)), sleep=Mock())
         self.assertEqual(error.exception.code, 'invalid_api_key')
 
+    def test_expired_credentials_are_not_retried(self):
+        details = [{'@type': 'type.googleapis.com/google.rpc.ErrorInfo', 'reason': 'API_KEY_EXPIRED'}]
+        opener, sleep = Mock(side_effect=provider_error(400, details)), Mock()
+        with self.assertRaises(GeminiError) as error:
+            generate_content({}, opener=opener, sleep=sleep)
+        self.assertEqual(error.exception.code, 'invalid_api_key')
+        opener.assert_called_once()
+        sleep.assert_not_called()
+
     def test_transient_http_errors_retry_and_recover(self):
         for status in [408, 429, 500, 502, 503, 504]:
             with self.subTest(status=status):
@@ -139,7 +148,10 @@ class GeminiTransportTests(SimpleTestCase):
         self.assertNotIn('private provider diagnostic', str(logs.output))
 
     def test_malformed_or_truncated_response_is_not_invented(self):
-        for body in [{}, {'candidates': []}, {'candidates': [{'finishReason': 'MAX_TOKENS'}]}]:
+        for body in [{}, {'candidates': []}, {'candidates': [None]},
+                     {'candidates': [{'content': {'parts': [None]}}]},
+                     {'candidates': [{'content': {'parts': ['invalid']}}]},
+                     {'candidates': [{'finishReason': 'MAX_TOKENS'}]}]:
             with patch.object(ai_engine, 'urlopen', return_value=response(body)):
                 data, source, error = ai_engine.get_image_guidance(np.zeros((20, 20, 3), dtype=np.uint8), [], 'Known label', 'Tomato')
             self.assertEqual((source, error), ('unavailable', 'invalid_response'))
@@ -179,6 +191,23 @@ class SavedGuidanceRetryTests(TestCase):
         path.parent.mkdir()
         Image.new('RGB', (30, 30), (20, 100, 30)).save(path)
         self.url = f'/user/result/{scan.pk}/guidance/'
+
+    def test_reload_restores_remaining_cooldown(self):
+        self.result.analysis_json.update(guidance_source='unavailable', guidance_next_attempt_at=1120)
+        self.result.save(update_fields=['analysis_json'])
+        with patch('vedanta.views.time.time', return_value=1000):
+            page = self.client.get(f'/user/result/?session_id={self.result.session_id}')
+        self.assertEqual(page.context['guidance_retry_after'], 120)
+        self.assertContains(page, 'guidanceRetryAfter')
+
+    def test_fractional_remaining_cooldown_cannot_call_provider_early(self):
+        self.result.analysis_json.update(guidance_source='unavailable', guidance_next_attempt_at=1000.5)
+        self.result.save(update_fields=['analysis_json'])
+        with patch('vedanta.views.time.time', return_value=1000), patch('vedanta.views.get_image_guidance') as provider:
+            response = self.client.post(self.url)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()['retry_after'], 1)
+        provider.assert_not_called()
 
     def test_temporary_failure_preserves_diagnosis_then_retry_saves_care(self):
         fallback = ai_engine.unavailable_guidance('Leaf spot', 'Tomato')

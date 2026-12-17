@@ -6,6 +6,7 @@ import glob
 import re
 import base64
 import logging
+import threading
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -57,6 +58,7 @@ def get_color(index):
 
 # CACHED MULTI-MODEL LOADER
 _LOADED_MODELS_CACHE = None
+_MODEL_LOAD_LOCK = threading.Lock()
 
 
 def discover_model_files():
@@ -76,6 +78,11 @@ def discover_model_files():
 
 
 def get_all_ai_models():
+    with _MODEL_LOAD_LOCK:
+        return _load_ai_models()
+
+
+def _load_ai_models():
     """Cache the primary detector; load legacy models only if it is unavailable."""
     global _LOADED_MODELS_CACHE
     if _LOADED_MODELS_CACHE is not None and len(_LOADED_MODELS_CACHE) > 0:
@@ -119,6 +126,8 @@ def get_all_ai_models():
         except Exception as e:
             print(f"    [Error] Could not load {filename}: {e}")
 
+    if not loaded_models:
+        raise RuntimeError('No inference models could be loaded. Check backend dependencies and model files.')
     _LOADED_MODELS_CACHE = loaded_models
     return _LOADED_MODELS_CACHE
 
@@ -587,7 +596,7 @@ def get_image_guidance(image, detections, disease_name, species):
     except (URLError, TimeoutError, OSError):
         logging.getLogger(__name__).warning("Gemini guidance failed: connection_or_timeout")
         return fallback, "unavailable", "connection_or_timeout"
-    except (ValueError, KeyError, IndexError, TypeError):
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError):
         logging.getLogger(__name__).warning("Gemini guidance failed: invalid_response")
         return fallback, "unavailable", "invalid_response"
 

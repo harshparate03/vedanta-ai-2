@@ -20,5 +20,6 @@
 {{ guidance_url|json_script:"guidanceUrl" }}
 {{ result_data.guidance_source|json_script:"guidanceSource" }}
 {{ guidance_auto_retry|json_script:"guidanceAutoRetry" }}
-<script src="{% static 'js/care-guidance.js' %}?v=1" defer></script>
+{{ guidance_retry_after|json_script:"guidanceRetryAfter" }}
+<script src="{% static 'js/care-guidance.js' %}?v=2" defer></script>
 {% endblock %}

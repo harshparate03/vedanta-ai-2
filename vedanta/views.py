@@ -2,6 +2,7 @@ import os
 import datetime
 import json
 import time
+import math
 from pathlib import Path
 from functools import wraps
 
@@ -96,6 +97,20 @@ def user_page(template_name):
     return user_required(page(template_name))
 
 
+def _login_throttled(request, email):
+    from .otp_recovery import allowed
+    address = request.META.get('REMOTE_ADDR', '')
+    return not (allowed('login-ip', address, 30)
+                and allowed('login-identity', address + ':' + email[:254], 10))
+
+
+def _login_limit_response(request, template):
+    response = render(request, template, {'login_error': 'Too many requests. Please try again later.'}, status=429)
+    response['Retry-After'] = '900'
+    return response
+
+
+@sensitive_post_parameters('password')
 def user_login(request):
     User = get_user_model()
     if request.user.is_authenticated:
@@ -104,6 +119,9 @@ def user_login(request):
     if request.method == "POST":
         email = request.POST.get("email", "").strip().lower()
         password = request.POST.get("password", "")
+
+        if _login_throttled(request, email):
+            return _login_limit_response(request, 'authentication/login.html')
 
         if not email or not password:
             return render(request, "authentication/login.html", {"login_error": "Please enter both email and password."}, status=400)
@@ -316,6 +334,7 @@ def user_result_view(request):
     return render(request, "user/result.html", {
         "result_data": result_data or {},
         "guidance_auto_retry": auto_retry,
+        "guidance_retry_after": max(0, math.ceil(result_data.get('guidance_next_attempt_at', 0) - time.time())),
         "guidance_url": reverse("user_result_guidance", args=[session_id]) if session_id else "",
         "report_export_url": reverse("user_report_scan_download",args=[session_id or request.session.get("last_session_id")]) if (session_id or request.session.get("last_session_id")) else "",
     })
@@ -330,8 +349,8 @@ def user_result_guidance(request, session_id):
     results = results.filter(session__user=request.user)
     result = get_object_or_404(results, session_id=session_id)
     data = dict(result.analysis_json or {})
-    remaining = max(0, int(data.get('guidance_next_attempt_at', 0) - time.time()) + 1)
-    if data.get('guidance_source') == 'unavailable' and remaining > 1:
+    remaining = max(0, math.ceil(data.get('guidance_next_attempt_at', 0) - time.time()))
+    if data.get('guidance_source') == 'unavailable' and remaining > 0:
         response = JsonResponse({'status': 'unavailable', 'retry_after': remaining,
             'html': render_to_string('user/result_content.html', {'result_data': localized_guidance(treatment_guidance(result, data))}, request=request)}, status=429)
         response['Retry-After'] = str(remaining)
@@ -382,7 +401,7 @@ def user_result_guidance(request, session_id):
         result.severity = severity
     return JsonResponse({
         "status": data.get("guidance_source"),
-        "retry_after": max(0, int(data.get('guidance_next_attempt_at', 0) - time.time()) + 1),
+        "retry_after": max(0, math.ceil(data.get('guidance_next_attempt_at', 0) - time.time())),
         "html": render_to_string("user/result_content.html", {"result_data": localized_guidance(treatment_guidance(result, data))}, request=request),
     })
 
@@ -587,12 +606,15 @@ def admin_page(template_name):
     return admin_required(page(template_name))
 
 
+@sensitive_post_parameters('password')
 def admin_login(request):
     if request.user.is_authenticated and request.user.is_staff:
         return redirect("/admin/dashboard/")
     if request.method == "POST":
         email = request.POST.get("email", "").strip().lower()
         password = request.POST.get("password", "")
+        if _login_throttled(request, email):
+            return _login_limit_response(request, 'authentication/admin_login.html')
         user = authenticate(request, username=email, password=password)
         if user and user.is_staff:
             django_login(request, user)

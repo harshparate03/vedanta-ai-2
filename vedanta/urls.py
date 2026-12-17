@@ -12,6 +12,7 @@ from .views import (
 from .account_settings import user_settings
 from .private_uploads import scan_image
 from .homepage import home
+from .health import health
 
 PUBLIC_PAGES = {"": "home", "features/": "features", "how-it-works/": "how_it_works", "faq/": "faq", "contact/": "contact", "terms/": "terms", "privacy/": "privacy"}
 AUTH_PAGES = {}
@@ -20,6 +21,7 @@ STATIC_ADMIN_PAGES = []
 
 urlpatterns = [path(route, home if name == 'home' else page(f"public/{name}.html"), name=f"public_{name}") for route, name in PUBLIC_PAGES.items()]
 urlpatterns += [path('scan-images/<str:kind>/<str:filename>', scan_image, name='scan_image')]
+urlpatterns += [path('health/', health, name='health')]
 urlpatterns += [path(route, page(f"authentication/{name}.html"), name=name) for route, name in AUTH_PAGES.items()]
 urlpatterns += [path("login/", user_login, name="login"), path("register/", user_register, name="register"), path("admin-login/", admin_login, name="admin_login")]
 

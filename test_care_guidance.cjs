@@ -2,19 +2,19 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { create } = require('./static/js/care-guidance.js');
 
-function setup(fetch) {
+function setup(fetch, options = {}) {
   const content = { innerHTML: 'saved diagnosis' };
   const classes = new Set(['d-none']);
   const error = { classList: { add: value => classes.add(value), remove: value => classes.delete(value) } };
-  const buttons = [{ disabled: false }], timers = new Map();
-  let nextId = 0;
+  const buttons = [{ disabled: false, textContent: 'Retry guidance' }], timers = new Map();
+  let nextId = 0, elapsed = 0;
   const loader = create({ url: '/user/result/1/guidance/', fetch, content, error,
     token: () => 'csrf-test', buttons: () => buttons,
     timer(fn, delay) { const id = ++nextId; timers.set(id, { fn, delay }); return id; },
-    cancel: id => timers.delete(id) });
+    cancel: id => timers.delete(id), now: () => elapsed, ...options });
   async function tick() {
     const [id, entry] = timers.entries().next().value;
-    timers.delete(id); entry.fn();
+    timers.delete(id); elapsed += entry.delay; entry.fn();
     await new Promise(resolve => setImmediate(resolve));
   }
   return { loader, content, buttons, timers, tick, classes };
@@ -64,7 +64,84 @@ test('BUG-014: provider cooldown blocks repeated requests without automatic gene
   assert.equal(state.buttons[0].disabled, true);
   await state.loader.retry();
   assert.equal(calls, 1);
-  await state.tick();
+  while (state.timers.size) await state.tick();
   assert.equal(calls, 1);
   assert.equal(state.buttons[0].disabled, false);
+});
+
+for (const seconds of [30, 60, 120, 300]) {
+  test(`BUG-015: full ${seconds}s countdown blocks every premature request`, async () => {
+    let calls = 0;
+    const state = setup(async () => { calls++; return reply(429, {
+      status: 'unavailable', retry_after: seconds, html: 'saved diagnosis'
+    }); });
+    await state.loader.load();
+    assert.equal(state.buttons[0].textContent, `Retry guidance (${seconds}s)`);
+    for (let left = seconds; left > 0; left--) {
+      assert.equal(state.buttons[0].disabled, true);
+      await Promise.all([state.loader.retry(), state.loader.load()]);
+      assert.equal(calls, 1);
+      await state.tick();
+      assert.equal(state.buttons[0].textContent, left > 1 ? `Retry guidance (${left - 1}s)` : 'Retry guidance');
+    }
+    assert.equal(state.buttons[0].disabled, false);
+    await state.loader.retry();
+    assert.equal(calls, 2);
+  });
+}
+
+for (const duration of [undefined, null, '', 'bad', -1, 0, Infinity, NaN, {}, true, 1e30]) {
+  test(`BUG-015: invalid duration ${String(duration)} uses a safe cooldown`, async () => {
+    const state = setup(async () => reply(429, { status: 'unavailable', retry_after: duration, html: 'diagnosis' }));
+    await state.loader.load();
+    assert.equal(state.buttons[0].textContent, 'Retry guidance (30s)');
+    while (state.timers.size) await state.tick();
+    assert.equal(state.buttons[0].disabled, false);
+  });
+}
+
+test('BUG-015: persisted cooldown applies immediately after reload', async () => {
+  let calls = 0;
+  const state = setup(async () => { calls++; }, { initialRetryAfter: 120 });
+  assert.equal(state.buttons[0].textContent, 'Retry guidance (120s)');
+  await state.loader.load();
+  await state.loader.retry();
+  assert.equal(calls, 0);
+});
+
+test('pending poll blocks direct duplicate loads', async () => {
+  let calls = 0;
+  const state = setup(async () => { calls++; return reply(202, {}); });
+  await state.loader.load();
+  await state.loader.load();
+  assert.equal(calls, 1);
+});
+
+test('malformed 429 body still enforces Retry-After header', async () => {
+  let calls = 0;
+  const state = setup(async () => {
+    calls++;
+    return { status: 429, headers: { get: () => '120' }, json: async () => { throw new Error('invalid JSON'); } };
+  });
+  await state.loader.load();
+  assert.equal(state.content.innerHTML, 'saved diagnosis');
+  assert.equal(state.buttons[0].textContent, 'Retry guidance (120s)');
+  await state.loader.retry();
+  assert.equal(calls, 1);
+});
+
+test('countdown follows elapsed time when browser timers are delayed', async () => {
+  let clock = 0, calls = 0;
+  const state = setup(async () => { calls++; return reply(200, { status: 'gemini_vision', html: 'guidance' }); },
+    { now: () => clock, initialRetryAfter: 120 });
+  clock = 119001;
+  await state.tick();
+  assert.equal(state.buttons[0].textContent, 'Retry guidance (1s)');
+  await state.loader.retry();
+  assert.equal(calls, 0);
+  clock = 120000;
+  await state.tick();
+  assert.equal(state.buttons[0].textContent, 'Retry guidance');
+  await state.loader.retry();
+  assert.equal(calls, 1);
 });

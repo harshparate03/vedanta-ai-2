@@ -1,5 +1,7 @@
 import os
 import django
+import tempfile
+from pathlib import Path
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "vedanta.settings")
 django.setup()
@@ -12,8 +14,11 @@ User = get_user_model()
 
 
 def test_ai_pipeline():
+    from django.db import connection
+    if connection.vendor != 'sqlite' or connection.settings_dict['NAME'] != ':memory:':
+        raise RuntimeError('This legacy smoke script requires SQLite memory; never run it on a user database.')
     print("==================================================")
-    print(" Vedanta.ai - PyTorch AI & Bounding Box Test Suite")
+    print(" Vedanta.ai - AI & Bounding Box Smoke Test")
     print("==================================================")
 
     # 1. Test image path
@@ -21,8 +26,12 @@ def test_ai_pipeline():
     print(f"Sample Leaf Image: {sample_image}")
 
     # 2. Run PyTorch YOLO Inference & Image Annotation
-    print("\nExecuting PyTorch 7-Model YOLO Ensemble Inference...")
-    res = analyze_plant_leaf_image(sample_image)
+    print("\nExecuting configured YOLO backend inference...")
+    with tempfile.TemporaryDirectory() as artifacts:
+        res = analyze_plant_leaf_image(sample_image, include_guidance=False, artifact_dir=artifacts)
+        assert isinstance(res['bounding_boxes'], list)
+        assert 0 <= res['confidence_score'] <= 100
+        assert (Path(artifacts) / 'annotated' / Path(res['annotated_image_path']).name).is_file()
 
     print("\n[SUCCESS] AI Inference Pipeline Completed!")
     print(f"  Diagnosed Condition : {res['disease_name']} ({res['scientific_name']})")
@@ -35,7 +44,8 @@ def test_ai_pipeline():
 
     # 3. Verify PostgreSQL DB Records Creation
     from vedanta.models import AIModel
-    user_obj = User.objects.first()
+    import uuid
+    user_obj = User.objects.create_user('synthetic-inference-' + uuid.uuid4().hex)
     session = DetectionSession.objects.create(
         user=user_obj,
         input_type="Image",
@@ -60,15 +70,16 @@ def test_ai_pipeline():
         confidence_score=res["confidence_score"],
         affected_percentage=res["affected_percentage"]
     )
+    assert result.session.user_id == user_obj.pk and result.disease_id == disease.pk
 
-    print("\n[SUCCESS] PostgreSQL Database Records Saved!")
+    print("\n[SUCCESS] Isolated SQLite Database Records Saved!")
     print(f"  Session ID in DB : #{session.id}")
     print(f"  Result ID in DB  : #{result.id}")
     print(f"  Model in DB      : {result.model.model_name if result.model else 'None'}")
     print(f"  Disease ID in DB : #{disease.id}")
 
     print("\n==================================================")
-    print(" PYTORCH YOLO & ANNOTATED IMAGE TEST PASSED 100%! ")
+    print(" YOLO inference, annotation and persistence assertions passed. ")
     print("==================================================")
 
 
