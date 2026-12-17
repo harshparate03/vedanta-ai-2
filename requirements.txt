@@ -1,0 +1,4 @@
+# Local development retains the existing PyTorch/Ultralytics backend.
+-r requirements-common.txt
+opencv-python>=4.10,<5
+ultralytics>=8.3,<9

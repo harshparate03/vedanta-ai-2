@@ -1,0 +1,5 @@
+# Render uses ONNX directly; do not include requirements.txt (PyTorch).
+-r requirements-common.txt
+onnxruntime==1.32.0
+opencv-python-headless>=4.10,<5
+Pillow>=10,<14
