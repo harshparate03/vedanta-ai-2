@@ -1955,7 +1955,7 @@ h3,
     gap: .35rem
 }
 
-.mobile-nav-links a {
+.mobile-nav-links :is(a, button) {
     display: flex;
     align-items: center;
     gap: .75rem;
@@ -1966,8 +1966,8 @@ h3,
     text-decoration: none
 }
 
-.mobile-nav-links a:hover,
-.mobile-nav-links a.active {
+.mobile-nav-links :is(a, button):hover,
+.mobile-nav-links :is(a, button).active {
     background: var(--vedanta-soft);
     color: var(--vedanta)
 }
@@ -2465,7 +2465,7 @@ h3,
     padding-top: .45rem
 }
 
-.profile-card-links a {
+.profile-card-links :is(a, button) {
     display: flex;
     align-items: center;
     gap: .7rem;
@@ -2477,8 +2477,8 @@ h3,
     text-decoration: none
 }
 
-.profile-card-links a:hover,
-.profile-card-links a:focus-visible {
+.profile-card-links :is(a, button):hover,
+.profile-card-links :is(a, button):focus-visible {
     background: var(--vedanta-soft);
     color: var(--vedanta)
 }
@@ -4045,7 +4045,7 @@ body.admin-body .page-wrap:has([data-notification-list])>.card {
     border-top: 1px solid var(--border)
 }
 
-.profile-card-links a i {
+.profile-card-links :is(a, button) i {
     flex: 0 0 auto;
     width: 18px;
     text-align: center
@@ -4304,3 +4304,6 @@ body.admin-body .page-wrap:has([data-notification-list])>.card {
 
 
 
+
+/* POST logout controls retain the navigation appearance in both themes. */
+.logout-button { border: 0; font: inherit; cursor: pointer; }

@@ -62,9 +62,9 @@
                 <a href="/admin/settings/">
                   <i class="bi bi-gear">
                   </i>{% ui "Settings" %}</a>
-                  <a class="text-danger" href="/admin/logout/">
+                  <form method="post" action="/admin/logout/" class="m-0 logout-form">{% csrf_token %}<button type="submit" class="text-danger logout-button bg-transparent text-start w-100">
                     <i class="bi bi-box-arrow-left">
-                    </i>{% ui "Logout" %}</a>
+                    </i>{% ui "Logout" %}</button></form>
                   {% else %}
                     <a href="/user/dashboard/"><i class="bi bi-grid"></i>{% ui "Dashboard" %}</a>
                     <a href="/user/detect/"><i class="bi bi-camera"></i>{% ui "Detect disease" %}</a>
@@ -74,7 +74,7 @@
                     <a href="/user/feedback/"><i class="bi bi-chat-heart"></i>{% ui "Feedback" %}</a>
                     <a href="/user/profile/"><i class="bi bi-person"></i>{% ui "Profile" %}</a>
                     <a href="/user/settings/"><i class="bi bi-gear"></i>{% ui "Settings" %}</a>
-                    <a class="text-danger profile-logout-link" href="/logout/"><i class="bi bi-box-arrow-left"></i>{% ui "Logout" %}</a>
+                    <form method="post" action="/logout/" class="m-0 logout-form">{% csrf_token %}<button type="submit" class="text-danger profile-logout-link logout-button bg-transparent text-start w-100"><i class="bi bi-box-arrow-left"></i>{% ui "Logout" %}</button></form>
                   {% endif %}
                         </div>
                       </div>

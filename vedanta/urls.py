@@ -13,7 +13,7 @@ from .account_settings import user_settings
 from .private_uploads import scan_image
 from .homepage import home
 
-PUBLIC_PAGES = {"": "home", "features/": "features", "how-it-works/": "how_it_works", "faq/": "faq", "contact/": "contact"}
+PUBLIC_PAGES = {"": "home", "features/": "features", "how-it-works/": "how_it_works", "faq/": "faq", "contact/": "contact", "terms/": "terms", "privacy/": "privacy"}
 AUTH_PAGES = {}
 STATIC_USER_PAGES = []
 STATIC_ADMIN_PAGES = []

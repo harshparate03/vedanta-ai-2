@@ -8,7 +8,7 @@
 <a class="{{ link_class }}" href="/admin/models/">{% ui "AI Models" %}</a>
 <a class="{{ link_class }}" href="/admin/profile/">{% ui "Profile" %}</a>
 <a class="{{ link_class }}" href="/admin/settings/">{% ui "Settings" %}</a>
-<a class="{{ link_class }} text-danger" href="/admin/logout/">{% ui "Logout" %}</a>
+<form method="post" action="/admin/logout/" class="m-0 logout-form">{% csrf_token %}<button type="submit" class="{{ link_class }} text-danger logout-button bg-transparent text-start w-100">{% ui "Logout" %}</button></form>
 {% else %}
 <a class="{{ link_class }}" href="/user/dashboard/">{% ui "Dashboard" %}</a>
 <a class="{{ link_class }}" href="/user/detect/">{% ui "Detect disease" %}</a>
@@ -18,5 +18,5 @@
 <a class="{{ link_class }}" href="/user/feedback/">{% ui "Feedback" %}</a>
 <a class="{{ link_class }}" href="/user/profile/">{% ui "Profile" %}</a>
 <a class="{{ link_class }}" href="/user/settings/">{% ui "Settings" %}</a>
-<a class="{{ link_class }} text-danger" href="/logout/">{% ui "Logout" %}</a>
+<form method="post" action="/logout/" class="m-0 logout-form">{% csrf_token %}<button type="submit" class="{{ link_class }} text-danger logout-button bg-transparent text-start w-100">{% ui "Logout" %}</button></form>
 {% endif %}

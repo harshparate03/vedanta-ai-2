@@ -123,7 +123,7 @@ main video, main iframe { max-width: 100%; }
     .form-control, .form-select { font-size: 16px; min-width: 0; min-height: 44px; max-width: 100%; }
     .input-group { min-width: 0; }
     .input-group > .form-control { min-width: 0; }
-    .btn:not(.btn-close), .mobile-nav-links a { min-height: 44px; }
+    .btn:not(.btn-close), .mobile-nav-links :is(a, button) { min-height: 44px; }
     .table-responsive .btn:not(.btn-close) { min-width: 44px; }
     .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .table-responsive table { margin-bottom: 0; }

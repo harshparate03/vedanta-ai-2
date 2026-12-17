@@ -54,13 +54,13 @@
     .app-header .app-home-button i { display: none; }
     .app-header .profile-icon-only { width: 44px !important; height: 44px !important; }
     .public-mobile-nav .offcanvas-body { overflow-y: auto; overscroll-behavior: contain; }
-    .offcanvas .nav-link, .offcanvas .mobile-nav-links a {
+    .offcanvas .nav-link, .offcanvas .mobile-nav-links :is(a, button) {
         white-space: normal;
         overflow-wrap: anywhere;
         min-height: 44px;
     }
     .offcanvas .btn-close { flex: 0 0 auto; }
-    .profile-card-links a { min-height: 44px; white-space: normal; }
+    .profile-card-links :is(a, button) { min-height: 44px; white-space: normal; }
     .profile-card-head > div, .profile-dropdown-head > span { min-width: 0; }
     .profile-card-head strong, .profile-card-head small { overflow-wrap: anywhere; }
 

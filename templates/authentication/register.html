@@ -1,5 +1,5 @@
 {% extends 'base/public_base.html' %}
-{% load ui_language %}
+{% load static ui_language %}
 
 {% block title %}Create account · Vedanta.ai{% endblock %}
 
@@ -40,14 +40,17 @@
 
             <p class="small text-secondary" id="registerPasswordHelp">{% ui "Password must contain at least 8 characters, one uppercase letter, and one special character." %}</p>
             <div class="form-check mb-4">
-              <input class="form-check-input" type="checkbox" id="terms" required>
+              <input class="form-check-input" type="checkbox" id="terms" name="terms" required>
               <label class="form-check-label" for="terms">
                 {% ui "I agree to the terms and privacy policy." %}
+                <a href="{% url 'public_terms' %}" target="_blank" rel="noopener">{% ui "Terms" %}</a>
+                <a href="{% url 'public_privacy' %}" target="_blank" rel="noopener">{% ui "Privacy policy" %}</a>
               </label>
             </div>
 
             <button class="btn btn-vedanta w-100" type="submit">{% ui "Create account" %}</button>
           </form>
+          <script src="{% static 'js/registration-validation.js' %}" defer></script>
         </div>
       </div>
     </div>

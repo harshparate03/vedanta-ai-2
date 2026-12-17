@@ -162,15 +162,13 @@ def pdf_font(configured):
     from reportlab.pdfbase.ttfonts import TTFont
     import reportlab
     candidates=[Path(configured)] if configured else [
-        Path('C:/Windows/Fonts/Nirmala.ttc'),
-        Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'),
-        Path(reportlab.__file__).parent/'fonts/Vera.ttf',
+        Path(__file__).resolve().parent.parent/'static/fonts/NotoSans-Regular.ttf',
     ]
     path=next((p for p in candidates if p.is_file()),None)
     if path is None:raise ValueError('Report font is unavailable')
     import hashlib
     name='VedantaReport'+hashlib.sha256(str(path).encode()).hexdigest()[:8]
-    pdfmetrics.registerFont(TTFont(name,str(path),subfontIndex=0))
+    pdfmetrics.registerFont(TTFont(name,str(path),subfontIndex=0,shapable=False))
     pdfmetrics.registerFontFamily(name,normal=name,bold=name,italic=name,boldItalic=name)
     return name
 
@@ -213,10 +211,13 @@ def build_pdf(payload):
     from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Image,Table,TableStyle
     from PIL import Image as PILImage
     font=pdf_font(getattr(settings,'REPORT_PDF_FONT',''))
+    from .pdf_text import font_markup, script_fonts, UnicodeParagraph
     from reportlab.pdfbase import pdfmetrics
     import unicodedata
     required=[str(v) for v in payload['data'].values()] + [v for _,values in payload['sections'] for v in values] + [str(v) for video in payload.get('videos',[]) for v in video.values()]
-    cmap=pdfmetrics.getFont(font).face.charToGlyph
+    cmap=set(pdfmetrics.getFont(font).face.charToGlyph)
+    for fallback in script_fonts().values():
+        cmap.update(pdfmetrics.getFont(fallback).face.charToGlyph)
     def variation_selector(char):
         return 0xFE00<=ord(char)<=0xFE0F or 0xE0100<=ord(char)<=0xE01EF
     # Emoji presentation selectors are invisible formatting, not missing language glyphs.
@@ -229,7 +230,7 @@ def build_pdf(payload):
     def paragraph(value,style=body):
         text=re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f]','',str(value))
         text=''.join(c for c in text if not variation_selector(c))
-        return Paragraph(escape(text).replace('\n','<br/>'),style)
+        return UnicodeParagraph(font_markup(text,font),style)
     buf=BytesIO()
     doc=SimpleDocTemplate(buf,pagesize=A4,leftMargin=45,rightMargin=45,topMargin=43,bottomMargin=64,title='Vedanta AI Vision Diagnostic Report',author='Vedanta AI Vision')
     data=payload['data']

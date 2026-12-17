@@ -1,0 +1,10 @@
+{% extends 'base/public_base.html' %}
+{% load ui_language %}
+{% block content %}
+<section class="container py-5"><div class="card p-4">
+  <h1>{% ui "Terms" %}</h1>
+  <p>{% ui "Vedanta.ai provides AI-assisted guidance. Confirm important diagnoses and treatment decisions with a qualified local agricultural professional and always follow product labels." %}</p>
+  <p>{% ui "Upload only images you have permission to use. Keep your account credentials private. Predictions may be incorrect; this service does not guarantee crop health or treatment outcomes." %}</p>
+  <a href="{% url 'public_privacy' %}">{% ui "Privacy policy" %}</a>
+</div></section>
+{% endblock %}

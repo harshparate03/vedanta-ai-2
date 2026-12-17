@@ -16,13 +16,13 @@ from django.core.paginator import Paginator
 from django.utils.dateparse import parse_date
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_POST
 from urllib.parse import urlencode
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.views.decorators.debug import sensitive_post_parameters
-from django.http import HttpResponseForbidden, HttpResponseNotAllowed, JsonResponse
+from django.http import Http404, HttpResponseForbidden, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -127,12 +127,13 @@ def user_login(request):
                 return render(request, "authentication/login.html", {"login_error": "This account has been deactivated. Please contact support."}, status=403)
             
             django_login(request, user)
+            request.session.set_expiry(settings.SESSION_COOKIE_AGE if request.POST.get('remember') == 'on' else 0)
             if user.is_staff:
                 return redirect('/admin/dashboard/')
             target = request.GET.get("next", "/user/dashboard/")
             response = redirect(target if target.startswith("/user/") else "/user/dashboard/")
             name = f"{user.first_name} {user.last_name}".strip() or user.username.split("@")[0]
-            response.set_cookie(USER_COOKIE, signing.dumps({"email": user.email, "name": name}, salt="vedanta-user"), max_age=604800, httponly=True, samesite="Lax", secure=request.is_secure())
+            response.set_cookie(USER_COOKIE, signing.dumps({"email": user.email, "name": name}, salt="vedanta-user"), max_age=settings.SESSION_COOKIE_AGE if request.POST.get('remember') == 'on' else None, httponly=True, samesite="Lax", secure=request.is_secure())
             return response
 
         return render(request, "authentication/login.html", {"login_error": "Incorrect email address or password."}, status=401)
@@ -163,7 +164,6 @@ def user_register(request):
             return render(request, "authentication/register.html", {"register_error": "Please enter a valid email address."}, status=400)
 
         from django.contrib.auth.password_validation import validate_password
-        from django.core.exceptions import ValidationError
         candidate=User(username=email,email=email,first_name=name.split(' ',1)[0],last_name=name.split(' ',1)[1] if ' ' in name else '')
         try:
             validate_password(password,user=candidate)
@@ -172,6 +172,9 @@ def user_register(request):
 
         if password != confirm:
             return render(request, "authentication/register.html", {"register_error": "Passwords do not match."}, status=400)
+
+        if request.POST.get('terms') != 'on':
+            return render(request, "authentication/register.html", {"register_error": "Please agree to the terms and privacy policy."}, status=400)
 
         if User.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
             return render(request, "authentication/register.html", {"register_error": "An account with this email address already exists. Please log in."}, status=400)
@@ -194,9 +197,10 @@ def user_register(request):
             return render(request, "authentication/register.html", {"register_error": "An account with this email address already exists. Please log in."}, status=400)
 
         django_login(request, user)
+        request.session.set_expiry(0)
         target = request.GET.get("next", "/user/dashboard/")
         response = redirect(target if target.startswith("/user/") else "/user/dashboard/")
-        response.set_cookie(USER_COOKIE, signing.dumps({"email": email, "name": name}, salt="vedanta-user"), max_age=604800, httponly=True, samesite="Lax", secure=request.is_secure())
+        response.set_cookie(USER_COOKIE, signing.dumps({"email": email, "name": name}, salt="vedanta-user"), httponly=True, samesite="Lax", secure=request.is_secure())
         messages.success(request, f"Account created successfully! Welcome, {first_name}.")
         return response
 
@@ -236,6 +240,12 @@ def user_detect_view(request):
 def user_result_view(request):
     """Renders AI Annotated Leaf Image & Diagnostic details."""
     session_id = request.GET.get("session_id") or request.session.get("last_session_id")
+    if session_id is not None:
+        # Match the URL converter's positive IDs and PostgreSQL bigint range.
+        raw_id = str(session_id)
+        if not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 19 or not 0 < int(raw_id) <= 9223372036854775807:
+            raise Http404('Invalid scan ID')
+        session_id = int(raw_id)
     result_data = request.session.get("image_analysis_results", {}).get(str(session_id)) if session_id else None
 
     if session_id:
@@ -786,6 +796,7 @@ def admin_models_view(request):
 
 
 
+@require_POST
 def logout_view(request):
     django_logout(request)
     response = redirect("/")

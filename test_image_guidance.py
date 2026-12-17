@@ -59,7 +59,7 @@ class ImageAnalysisTests(unittest.TestCase):
                 self.assertEqual(source, 'unavailable')
 
     def test_only_primary_weights_are_loaded(self):
-        with patch.object(engine, '_LOADED_MODELS_CACHE', None), patch.object(
+        with patch.dict(os.environ, {'VEDANTA_INFERENCE_BACKEND': 'pytorch'}), patch.object(engine, '_LOADED_MODELS_CACHE', None), patch.object(
                 engine, 'discover_model_files', return_value=['models/potato.pt', 'models/plant_disease_best.pt']), patch.object(engine, 'YOLO') as loader:
             loaded = engine.get_all_ai_models()
             self.assertEqual([m['name'] for m in loaded], ['plant_disease_best'])

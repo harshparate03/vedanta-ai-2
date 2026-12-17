@@ -10,7 +10,7 @@ from vedanta.password_validation import PasswordComplexityValidator
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
 class PasswordSecurityTests(TestCase):
  def data(self,password,confirm=None):
-  return {'name':'Leaf Grower','email':'grower@example.com','password':password,'confirm_password':password if confirm is None else confirm}
+  return {'terms':'on','name':'Leaf Grower','email':'grower@example.com','password':password,'confirm_password':password if confirm is None else confirm}
  def test_registration_rejects_missing_requirements_without_creating_user(self):
   for password in ['Abcd!12','abcdefgh!','Abcdefgh','Abcdefg ','Abcdefg\u200b']:
    response=self.client.post('/register/',self.data(password))

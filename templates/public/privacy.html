@@ -1,0 +1,11 @@
+{% extends 'base/public_base.html' %}
+{% load ui_language %}
+{% block content %}
+<section class="container py-5"><div class="card p-4">
+  <h1>{% ui "Privacy policy" %}</h1>
+  <p>{% ui "Account details, saved scans, treatment guidance, reports and feedback are stored to provide your account features. Passwords are hashed. Account access protects saved scan images; authorized administrators can review annotated images." %}</p>
+  <p>{% ui "When Save scans in history is off, new images, results, treatments and reports are not saved. Existing records remain until you delete them. Private scan results are returned in the current response only. External AI services may process uploaded images to generate guidance, including private scans." %}</p>
+  <p>{% ui "Profile photos and appearance preferences are stored in your browser. YouTube videos use external services. Render Free image storage is temporary and images can be lost on restart or redeployment." %}</p>
+  <p>{% ui "Delete my information removes saved scan information and your profile name but retains your login account. Delete account additionally removes the account." %}</p>
+</div></section>
+{% endblock %}

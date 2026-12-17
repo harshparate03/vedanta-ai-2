@@ -25,8 +25,8 @@
                     <i class="bi bi-sliders">
                     </i>{% ui "Settings" %}</a>
                     <hr class="border-light opacity-25">
-                    <a class="nav-link logout-link" href="/logout/">
+                    <form method="post" action="/logout/" class="m-0 logout-form">{% csrf_token %}<button type="submit" class="nav-link logout-link logout-button bg-transparent text-start w-100">
                       <i class="bi bi-box-arrow-left">
-                      </i>{% ui "Logout" %}</a>
+                      </i>{% ui "Logout" %}</button></form>
                     </nav>
 

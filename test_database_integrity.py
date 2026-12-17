@@ -54,13 +54,13 @@ class DatabaseIntegrityTests(TestCase):
         get_user_model().objects.create_user('technical-two')
 
     def test_duplicate_registration_is_friendly_and_case_insensitive(self):
-        response = self.client.post('/register/', {'name': 'Duplicate', 'email': 'OWNER@example.com',
+        response = self.client.post('/register/', {'terms': 'on', 'name': 'Duplicate', 'email': 'OWNER@example.com',
             'password': 'Blue!7xy', 'confirm_password': 'Blue!7xy'})
         self.assertContains(response, 'already exists', status_code=400)
 
     def test_registration_handles_concurrent_email_conflict(self):
         with patch('django.contrib.auth.models.UserManager.create_user', side_effect=IntegrityError):
-            response = self.client.post('/register/', {'name': 'New', 'email': 'new@example.com',
+            response = self.client.post('/register/', {'terms': 'on', 'name': 'New', 'email': 'new@example.com',
                 'password': 'Blue!7xy', 'confirm_password': 'Blue!7xy'})
         self.assertContains(response, 'already exists', status_code=400)
 
@@ -118,7 +118,7 @@ class SchemaMigrationTests(TransactionTestCase):
     def test_existing_treatments_and_scan_severity_survive_migration(self):
         from django.db import connection
         from django.db.migrations.executor import MigrationExecutor
-        old_target = [('vedanta', '0014_remove_adminnotificationreceipt_user_and_more')]
+        old_target = [('vedanta', '0014_sqlite_safe_notification_cleanup')]
         new_target = [('vedanta', '0020_userpreferences')]
         executor = MigrationExecutor(connection)
         try:

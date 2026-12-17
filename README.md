@@ -8,7 +8,7 @@ Scan images live in `.private/uploads`, outside the public static directory. `/s
 
 Each upload uses a separate temporary directory, validates the actual image contents, and saves database records in one transaction. Failed processing removes temporary and unpublished artifacts. History deletion removes unreferenced scan images after commit.
 
-The privacy setting is saved per account in `UserPreferences`. Disabling image retention applies to future scans: image-specific analysis finishes during upload, then the images are discarded while the diagnosis and AI treatment remain available. Profile photos remain in browser localStorage, keyed by account ID. Old shared photo keys are discarded; select an older browser-only photo again if needed.
+The privacy setting is saved per account in `UserPreferences`. Disabling Save scans in history applies to future scans: analysis and external AI guidance finish during upload, and the result is returned only in the current response. New images, scan results, treatments and reports are not saved, and no PDF export is available for that private scan. Existing saved records remain until deleted. Profile photos remain in browser localStorage, keyed by account ID. Old shared photo keys are discarded; select an older browser-only photo again if needed.
 
 ## Local development
 

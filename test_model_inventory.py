@@ -3,6 +3,8 @@ from pathlib import Path
 import json,io
 from types import SimpleNamespace
 from unittest.mock import patch
+from unittest import skipUnless
+import importlib.util
 os.environ.setdefault('DJANGO_SETTINGS_MODULE','vedanta.settings')
 import django
 django.setup()
@@ -45,6 +47,7 @@ class AdminModelInventoryTests(TestCase):
   for data in ['broken JSON','[]','{"version":1,"models":[]}']:
    cache.write_text(data,encoding='utf-8')
    self.assertFalse(ai_engine.get_registered_models_metadata()[0]['metadata_inspected'])
+ @skipUnless(importlib.util.find_spec('ultralytics'), 'Offline inspection requires PyTorch development dependencies')
  def test_inspection_command_records_measurements_and_sample_scope(self):
   self.file('potato.pt')
   from unittest.mock import MagicMock

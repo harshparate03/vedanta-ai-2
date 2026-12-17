@@ -2347,3 +2347,24 @@ msgstr "इस ईमेल से जुड़े:"
 
 msgid "or"
 msgstr "या"
+
+msgid "Terms"
+msgstr "नियम और शर्तें"
+
+msgid "Please agree to the terms and privacy policy."
+msgstr "कृपया नियमों और गोपनीयता नीति से सहमत हों।"
+
+msgid "Upload only images you have permission to use. Keep your account credentials private. Predictions may be incorrect; this service does not guarantee crop health or treatment outcomes."
+msgstr "केवल वे तस्वीरें अपलोड करें जिनके उपयोग की आपको अनुमति है। अपने खाते की जानकारी गोपनीय रखें। अनुमान गलत हो सकते हैं; यह सेवा फसल के स्वास्थ्य या उपचार के परिणाम की गारंटी नहीं देती।"
+
+msgid "Account details, saved scans, treatment guidance, reports and feedback are stored to provide your account features. Passwords are hashed. Account access protects saved scan images; authorized administrators can review annotated images."
+msgstr "खाते की सुविधाएँ देने के लिए खाते का विवरण, सहेजी गई जाँचें, उपचार मार्गदर्शन, रिपोर्ट और प्रतिक्रिया संग्रहीत होते हैं। पासवर्ड हैश किए जाते हैं। सहेजी गई तस्वीरें खाते की पहुँच से सुरक्षित हैं; अधिकृत प्रशासक चिह्नित तस्वीरें देख सकते हैं।"
+
+msgid "When Save scans in history is off, new images, results, treatments and reports are not saved. Existing records remain until you delete them. Private scan results are returned in the current response only. External AI services may process uploaded images to generate guidance, including private scans."
+msgstr "जाँच इतिहास में सहेजना बंद होने पर नई तस्वीरें, परिणाम, उपचार और रिपोर्ट सहेजे नहीं जाते। पुराने रिकॉर्ड आपके हटाने तक रहते हैं। निजी जाँच के परिणाम केवल वर्तमान प्रतिक्रिया में मिलते हैं। निजी जाँच सहित मार्गदर्शन के लिए बाहरी एआई सेवाएँ अपलोड की गई तस्वीरें संसाधित कर सकती हैं।"
+
+msgid "Profile photos and appearance preferences are stored in your browser. YouTube videos use external services. Render Free image storage is temporary and images can be lost on restart or redeployment."
+msgstr "प्रोफ़ाइल तस्वीरें और दिखावट की पसंद आपके ब्राउज़र में संग्रहीत होती हैं। YouTube वीडियो बाहरी सेवाओं का उपयोग करते हैं। Render Free पर तस्वीरों का संग्रह अस्थायी है और रीस्टार्ट या दोबारा डिप्लॉय करने पर तस्वीरें खो सकती हैं।"
+
+msgid "Delete my information removes saved scan information and your profile name but retains your login account. Delete account additionally removes the account."
+msgstr "मेरी जानकारी हटाएँ से सहेजी गई जाँच की जानकारी और प्रोफ़ाइल नाम हटते हैं, लेकिन लॉगिन खाता रहता है। खाता हटाएँ से खाता भी हट जाता है।"
