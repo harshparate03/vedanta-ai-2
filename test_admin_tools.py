@@ -18,6 +18,24 @@ class AdminToolsTests(TestCase):
   self.other_admin=get_user_model().objects.create_user('second-admin',password='Secure!84',is_staff=True)
   self.user=get_user_model().objects.create_user('grower',email='grower@example.com',password='Secure!84')
   self.client.force_login(self.admin)
+ def test_user_detection_counts_show_saved_scans_for_each_owner(self):
+  other=get_user_model().objects.create_user('other-grower',email='other@example.com')
+  empty=get_user_model().objects.create_user('no-scans',email='empty@example.com')
+  DetectionSession.objects.bulk_create([
+   DetectionSession(user=self.user),DetectionSession(user=self.user),
+   DetectionSession(user=other),DetectionSession(user=self.admin),DetectionSession(user=None),
+  ])
+  response=self.client.get('/admin/users/')
+  self.assertEqual(response.status_code,200)
+  counts={account.pk:account.detection_count for account in response.context['managed_users']}
+  self.assertEqual(counts,{self.user.pk:2,other.pk:1,empty.pk:0})
+  self.assertContains(response,'<td data-label="Detections">2</td>',html=True)
+  self.assertContains(response,'<td data-label="Detections">1</td>',html=True)
+  self.assertContains(response,'<td data-label="Detections">0</td>',html=True)
+  filtered=self.client.get('/admin/users/',{'q':'grower@example.com'})
+  self.assertEqual(filtered.context['page_obj'].paginator.count,1)
+  self.assertContains(filtered,'<td data-label="Detections">2</td>',html=True)
+
  def image(self,size=(800,600)):
   output=io.BytesIO();Image.new('RGB',size,(20,100,70)).save(output,format='PNG')
   return SimpleUploadedFile('photo.png',output.getvalue(),content_type='image/png')

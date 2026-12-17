@@ -63,7 +63,7 @@
               </td>
               <td data-label="{% ui "Email" %}">{{ account.email|default:account.username }}</td>
               <td data-label="{% ui "Registration date" %}">{{ account.date_joined|date:'d M Y' }}</td>
-              <td data-label="{% ui "Detections" %}">0</td>
+              <td data-label="{% ui "Detections" %}">{{ account.detection_count }}</td>
               <td data-label="{% ui "Status" %}">
                 <span class="badge {% if account.is_active %}text-bg-success{% else %}text-bg-secondary{% endif %}">
                   {% if account.is_active %}Active{% else %}Inactive{% endif %}
